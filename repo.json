@@ -1,0 +1,8 @@
+{
+  "name": "Rippl Official Extensions",
+  "description": "Custom fast providers: Cyneva 4K (TMDB), VegaMovies & CineHD",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/himanshu5757jangid-debug/rippl-extensions/builds/plugins.json"
+  ]
+}

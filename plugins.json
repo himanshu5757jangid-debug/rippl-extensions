@@ -1,0 +1,35 @@
+[
+  {
+    "internalName": "Cyneva",
+    "name": "Cyneva 4K (Rippl)",
+    "description": "Fast SSE Multi-Server 4K/1080p HLS & MP4 streams (Hindi + English + Multi-Audio + Subtitles)",
+    "url": "https://raw.githubusercontent.com/himanshu5757jangid-debug/rippl-extensions/builds/Cyneva.cs3",
+    "version": 2,
+    "status": 1,
+    "language": "hi",
+    "tvTypes": ["Movie", "TvSeries", "Anime"],
+    "iconUrl": "https://www.google.com/s2/favicons?domain=cyneva.space&sz=128"
+  },
+  {
+    "internalName": "VegaMovies",
+    "name": "VegaMovies (Rippl)",
+    "description": "Hindi & Dual-Audio Movies, Web Series & Anime with PixelDrain & HubCloud",
+    "url": "https://raw.githubusercontent.com/himanshu5757jangid-debug/rippl-extensions/builds/VegaMovies.cs3",
+    "version": 3,
+    "status": 1,
+    "language": "hi",
+    "tvTypes": ["Movie", "TvSeries", "Anime"],
+    "iconUrl": "https://www.google.com/s2/favicons?domain=vegamovies.rs&sz=128"
+  },
+  {
+    "internalName": "CineHD",
+    "name": "CineHD (Rippl)",
+    "description": "Trending HD Movies & TV Series with PixelDrain & Direct Streams",
+    "url": "https://raw.githubusercontent.com/himanshu5757jangid-debug/rippl-extensions/builds/CineHD.cs3",
+    "version": 3,
+    "status": 1,
+    "language": "en",
+    "tvTypes": ["Movie", "TvSeries"],
+    "iconUrl": "https://www.google.com/s2/favicons?domain=cinehd.biz&sz=128"
+  }
+]
