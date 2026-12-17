@@ -1,0 +1,112 @@
+name: Build Rippl CS3 Plugins
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+
+      - name: Prepare Source & Compile Plugins
+        run: |
+          set -euo pipefail
+          WORK_SRC="$PWD"
+          ZIP_FILE=$(ls -1 Rippl-Custom-Extensions*.zip 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$ZIP_FILE" ] && [ -f "$ZIP_FILE" ]; then
+            echo "Unpacking $ZIP_FILE..."
+            rm -rf /tmp/rippl-ext-src
+            mkdir -p /tmp/rippl-ext-src
+            unzip -o "$ZIP_FILE" -d /tmp/rippl-ext-src >/dev/null
+            if [ -f "/tmp/rippl-ext-src/RipplExtensions/settings.gradle.kts" ]; then
+              WORK_SRC="/tmp/rippl-ext-src/RipplExtensions"
+            else
+              WORK_SRC="/tmp/rippl-ext-src"
+            fi
+          elif [ -f "RipplExtensions/settings.gradle.kts" ]; then
+            WORK_SRC="$PWD/RipplExtensions"
+          fi
+
+          echo "Building from: $WORK_SRC"
+          cd "$WORK_SRC"
+          gradle :cloudstream-stubs:jar :Cyneva:jar :VegaMovies:jar :CineHD:jar --no-daemon
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          D8_BIN=$(ls -1 "$SDK_ROOT"/build-tools/*/d8 2>/dev/null | sort -V | tail -n 1 || true)
+          ANDROID_JAR=$(ls -1 "$SDK_ROOT"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -n 1 || true)
+          echo "D8_BIN=$D8_BIN"
+          echo "ANDROID_JAR=$ANDROID_JAR"
+          if [ -z "$D8_BIN" ] || [ -z "$ANDROID_JAR" ]; then
+            echo "Android SDK d8 or android.jar not found!"
+            exit 1
+          fi
+
+          OUT_DIR="/tmp/rippl-cs3-out"
+          rm -rf "$OUT_DIR"
+          mkdir -p "$OUT_DIR"
+
+          build_cs3() {
+            local MOD="$1"
+            local PLUGIN_CLASS="$2"
+            local VER="$3"
+
+            local PLUGIN_JAR
+            PLUGIN_JAR=$(ls -1 "$WORK_SRC/$MOD/build/libs/"*.jar | head -n 1)
+            local STAGE="/tmp/stage_$MOD"
+            rm -rf "$STAGE"
+            mkdir -p "$STAGE"
+
+            local CP_ARGS=()
+            while IFS= read -r cpjar; do
+              if [ -f "$cpjar" ]; then
+                CP_ARGS+=(--classpath "$cpjar")
+              fi
+            done < <(gradle -q ":$MOD:printCompileClasspath" --no-daemon)
+
+            "$D8_BIN" --release --min-api 26 --lib "$ANDROID_JAR" "${CP_ARGS[@]}" --output "$STAGE" "$PLUGIN_JAR"
+
+            printf '{\n  "name": "%s",\n  "pluginClassName": "%s",\n  "version": %s,\n  "requiresResources": false\n}\n' "$MOD" "$PLUGIN_CLASS" "$VER" > "$STAGE/manifest.json"
+
+            (cd "$STAGE" && zip -q -r "$OUT_DIR/$MOD.cs3" classes.dex manifest.json)
+            echo "Built $OUT_DIR/$MOD.cs3 ($(stat -c%s "$OUT_DIR/$MOD.cs3") bytes)"
+          }
+
+          build_cs3 "Cyneva" "com.rippl.CynevaPlugin" 1
+          build_cs3 "VegaMovies" "com.rippl.VegaMoviesPlugin" 2
+          build_cs3 "CineHD" "com.rippl.CineHDPlugin" 2
+
+          cp "$WORK_SRC/repo.json" "$OUT_DIR/repo.json"
+          cp "$WORK_SRC/domains.json" "$OUT_DIR/domains.json"
+          cp "$WORK_SRC/plugins.json" "$OUT_DIR/plugins.json"
+          ls -lh "$OUT_DIR"
+
+      - name: Publish CS3 Plugins to builds branch
+        run: |
+          set -euo pipefail
+          git config user.name "Rippl Bot"
+          git config user.email "bot@rippl.app"
+          git checkout --orphan builds_publish
+          git rm -rf . >/dev/null 2>&1 || true
+          find . -maxdepth 1 ! -name '.git' ! -name '.' -exec rm -rf {} +
+          cp -r /tmp/rippl-cs3-out/. .
+          git add -A
+          git commit -m "Auto-build Rippl CS3 plugins"
+          git push origin HEAD:builds --force
